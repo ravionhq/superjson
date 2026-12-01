@@ -136,7 +136,10 @@ export const setDeep = (
   if (isSet(parent)) {
     const index = +lastKey;
     const oldValue = getNthKey(parent, index);
-    const newValue = mapper(oldValue);
+    // An index that is not a whole number names an entry and replaces none (`values[index]`
+    // below is no element), so converting the entry would only drop the result.
+    const newValue =
+      Number.isInteger(index) && index >= 0 ? mapper(oldValue) : oldValue;
     if (oldValue !== newValue) {
       const values = [...parent];
       values[index] = newValue;

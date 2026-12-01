@@ -1647,3 +1647,36 @@ test('unwalkable paths without a value annotation are ignored', () => {
     deserialize({ s: ['set'], 's.7': { a: ['Date'] } })
   ).toThrowError('index out of bounds');
 });
+
+test('a Set index that is not a whole number converts nothing', () => {
+  // Such an index names an entry of the Set and replaces none, so the result
+  // of converting the entry was dropped, as often as a payload asked for it.
+  const instance = new SuperJSON();
+  let calls = 0;
+  instance.registerCustom<unknown, any>(
+    {
+      isApplicable: (v): v is unknown => false,
+      serialize: v => v as any,
+      deserialize: v => {
+        calls++;
+        return v;
+      },
+    },
+    'count'
+  );
+
+  const result = instance.deserialize({
+    json: { s: [[1, 2]] },
+    meta: {
+      values: {
+        s: ['set'],
+        's.-1': [['custom', 'count']],
+        's.x': [['custom', 'count']],
+      },
+      v: 1,
+    },
+  } as any);
+
+  expect(calls).toBe(0);
+  expect(result).toEqual({ s: new Set([[1, 2]]) });
+});
