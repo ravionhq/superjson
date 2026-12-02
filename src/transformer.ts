@@ -14,13 +14,19 @@ import {
   TypedArrayConstructor,
   BigIntTypedArrayConstructor,
   isURL,
+  isArrayBuffer,
 } from './is.js';
 import SuperJSON from './index.js';
 import { parseISOString, toISOString } from './date.js';
 
 export type PrimitiveTypeAnnotation = 'number' | 'undefined' | 'bigint';
 
-type LeafTypeAnnotation = PrimitiveTypeAnnotation | 'regexp' | 'Date' | 'URL';
+type LeafTypeAnnotation =
+  | PrimitiveTypeAnnotation
+  | 'regexp'
+  | 'Date'
+  | 'URL'
+  | 'ArrayBuffer';
 
 type TypedArrayAnnotation = ['typed-array', string];
 type ClassTypeAnnotation = ['class', string];
@@ -171,6 +177,21 @@ const simpleRules = [
     'URL',
     v => v.toString(),
     v => new URL(v)
+  ),
+
+  simpleTransformation<ArrayBuffer, number[], 'ArrayBuffer'>(
+    isArrayBuffer,
+    'ArrayBuffer',
+    // Raw bytes aren't valid JSON, so they're stored as an array of byte values.
+    v => [...new Uint8Array(v)],
+    v => {
+      if (!Array.isArray(v)) {
+        throw new Error(
+          'Trying to deserialize ArrayBuffer from a non-array value'
+        );
+      }
+      return new Uint8Array(v).buffer;
+    }
   ),
 ];
 
@@ -364,9 +385,18 @@ const [
   nonFiniteRule,
   negativeZeroRule,
   urlRule,
+  arrayBufferRule,
 ] = simpleRules;
 
-const objectRules = [dateRule, errorRule, regexpRule, setRule, mapRule, urlRule];
+const objectRules = [
+  dateRule,
+  errorRule,
+  regexpRule,
+  setRule,
+  mapRule,
+  urlRule,
+  arrayBufferRule,
+];
 
 const applySimple = (
   rule: typeof simpleRules[number],

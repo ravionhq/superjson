@@ -725,6 +725,30 @@ describe('stringify & parse', () => {
       },
     },
 
+    'works with ArrayBuffer': {
+      input: {
+        a: new Uint8Array([1, 2, 3, 4]).buffer,
+        b: new ArrayBuffer(0),
+      },
+      output: {
+        a: [1, 2, 3, 4],
+        b: [],
+      },
+      outputAnnotations: {
+        values: {
+          a: ['ArrayBuffer'],
+          b: ['ArrayBuffer'],
+        },
+      },
+      dontExpectEquality: true,
+      customExpectations: (value: any) => {
+        expect(value.a).toBeInstanceOf(ArrayBuffer);
+        expect([...new Uint8Array(value.a)]).toEqual([1, 2, 3, 4]);
+        expect(value.b).toBeInstanceOf(ArrayBuffer);
+        expect(value.b.byteLength).toBe(0);
+      },
+    },
+
     'works for undefined, issue #48': {
       input: undefined,
       output: null,
@@ -1479,7 +1503,7 @@ test('deserialize in place', () => {
   expect(deserializedCopy).toEqual(deserializedInPlace);
 });
 
-test('rejects typed-array values that are not arrays', () => {
+test('rejects typed-array and ArrayBuffer values that are not arrays', () => {
   // Constructors treat a number, or an object with `length`, as a length and
   // allocate that many elements. SuperJSON only emits a real array, so any
   // other value must be rejected. Lengths stay tiny so a regression fails
@@ -1507,13 +1531,17 @@ test('rejects typed-array values that are not arrays', () => {
     '4',
   ];
 
-  for (const constructor of constructors) {
+  const annotations: (['typed-array', string] | 'ArrayBuffer')[] = [
+    ...constructors.map((name): ['typed-array', string] => ['typed-array', name]),
+    'ArrayBuffer',
+  ];
+  for (const annotation of annotations) {
     for (const json of arrayLikes) {
       expect(() =>
         SuperJSON.deserialize({
           json,
           meta: {
-            values: [['typed-array', constructor]],
+            values: [annotation],
           },
         })
       ).toThrow();
@@ -1523,7 +1551,7 @@ test('rejects typed-array values that are not arrays', () => {
           JSON.stringify({
             json: { a: json },
             meta: {
-              values: { a: [['typed-array', constructor]] },
+              values: { a: [annotation] },
             },
           })
         )

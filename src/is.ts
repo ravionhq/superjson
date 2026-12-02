@@ -105,3 +105,6 @@ export const isTypedArray = (payload: any): payload is TypedArray =>
 
 export const isURL = (payload: any): payload is URL =>
   typeof URL !== 'undefined' && payload instanceof URL;
+
+export const isArrayBuffer = (payload: any): payload is ArrayBuffer =>
+  payload instanceof ArrayBuffer;

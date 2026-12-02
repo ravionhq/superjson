@@ -263,6 +263,7 @@ Superjson supports many extra types which JSON does not. You can serialize all t
 | `Error`        | ❌                          | ✅                      |
 | `URL`          | ❌                          | ✅                      |
 | `typed arrays` | ❌                          | ✅                      |
+| `ArrayBuffer`  | ❌                          | ✅                      |
 
 ## Recipes
 
