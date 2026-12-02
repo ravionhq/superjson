@@ -676,6 +676,31 @@ describe('stringify & parse', () => {
       },
     },
 
+    'preserves negative zero in Float64Array and Float32Array': {
+      input: {
+        a: new Float64Array([-0, 0, -0, 1]),
+        b: new Float32Array([-0, 2]),
+      },
+      output: {
+        a: ['-0', 0, '-0', 1],
+        b: ['-0', 2],
+      },
+      outputAnnotations: {
+        values: {
+          a: [['typed-array', 'Float64Array']],
+          b: [['typed-array', 'Float32Array']],
+        },
+      },
+      customExpectations: (value: any) => {
+        expect(Object.is(value.a[0], -0)).toBe(true);
+        expect(Object.is(value.a[1], 0)).toBe(true);
+        expect(Object.is(value.a[2], -0)).toBe(true);
+        expect(value.a[3]).toBe(1);
+        expect(Object.is(value.b[0], -0)).toBe(true);
+        expect(value.b[1]).toBe(2);
+      },
+    },
+
     'works with BigInt typed arrays': {
       input: {
         a: new BigInt64Array([1n, 2n, -3n, 9007199254740993n]),
@@ -1288,6 +1313,29 @@ test('prototype pollution - constructor', () => {
   expect((Object.prototype as any).x).toBeUndefined();
 });
 
+test('applies a custom transformer that is registered during serialize', () => {
+  const s = new SuperJSON();
+  const value = {
+    get a() {
+      s.registerCustom<string, string>(
+        {
+          isApplicable: (v): v is string =>
+            typeof v === 'string' && v.startsWith('x'),
+          serialize: v => v.slice(1),
+          deserialize: v => 'x' + v,
+        },
+        'x-string'
+      );
+      return 1;
+    },
+    b: 'xyz',
+  };
+
+  const res = s.serialize(value);
+  expect(res.json).toEqual({ a: 1, b: 'yz' });
+  expect(res.meta?.values).toEqual({ b: [['custom', 'x-string']] });
+});
+
 test('superjson instances are independent of one another', () => {
   class Car {}
   const s1 = new SuperJSON();
@@ -1335,6 +1383,43 @@ test('regression #245: superjson referential equalities only use the top-most pa
 
   const parsed = SuperJSON.deserialize(res);
   expect(parsed).toEqual(input);
+});
+
+test('restores multiple referentially equal values inside the same Set', () => {
+  const a = { tag: 'a' };
+  const b = { tag: 'b' };
+  const input = {
+    set: new Set([a, b]),
+    a,
+    b,
+  };
+
+  const output: any = SuperJSON.deserialize(SuperJSON.serialize(input));
+
+  expect([...output.set]).toEqual([a, b]);
+  expect(output.set.has(output.a)).toBe(true);
+  expect(output.set.has(output.b)).toBe(true);
+  expect([...output.set][0]).toBe(output.a);
+  expect([...output.set][1]).toBe(output.b);
+});
+
+test('restores multiple referentially equal keys inside the same Map', () => {
+  const a = { tag: 'a' };
+  const b = { tag: 'b' };
+  const input = {
+    map: new Map<any, any>([
+      [a, 1],
+      [b, 2],
+    ]),
+    a,
+    b,
+  };
+
+  const output: any = SuperJSON.deserialize(SuperJSON.serialize(input));
+
+  expect([...output.map.keys()]).toEqual([a, b]);
+  expect(output.map.get(output.a)).toBe(1);
+  expect(output.map.get(output.b)).toBe(2);
 });
 
 test('dedupe=true', () => {
@@ -1410,10 +1495,78 @@ test('doesnt iterate to keys that dont exist', () => {
 test('deserialize in place', () => {
   const serialized = SuperJSON.serialize({ a: new Date() });
   const deserializedCopy = SuperJSON.deserialize(serialized);
-  const deserializedInPlace = SuperJSON.deserialize(serialized, { inPlace: true });
+  const deserializedInPlace = SuperJSON.deserialize(serialized, {
+    inPlace: true,
+  });
   expect(deserializedInPlace).toBe(serialized.json);
   expect(deserializedCopy).not.toBe(serialized.json);
   expect(deserializedCopy).toEqual(deserializedInPlace);
+});
+
+test('rejects typed-array and ArrayBuffer values that are not arrays', () => {
+  // Constructors treat a number, or an object with `length`, as a length and
+  // allocate that many elements. SuperJSON only emits a real array, so any
+  // other value must be rejected. Lengths stay tiny so a regression fails
+  // this assertion instead of allocating.
+  const constructors = [
+    'Int8Array',
+    'Uint8Array',
+    'Uint8ClampedArray',
+    'Int16Array',
+    'Uint16Array',
+    'Int32Array',
+    'Uint32Array',
+    'Float32Array',
+    'Float64Array',
+    'BigInt64Array',
+    'BigUint64Array',
+  ];
+
+  const arrayLikes = [
+    { length: 4 },
+    { length: '4' },
+    { length: 4.9 },
+    { length: '4e0' },
+    4,
+    '4',
+  ];
+
+  const annotations: (['typed-array', string] | 'ArrayBuffer')[] = [
+    ...constructors.map((name): ['typed-array', string] => ['typed-array', name]),
+    'ArrayBuffer',
+  ];
+  for (const annotation of annotations) {
+    for (const json of arrayLikes) {
+      expect(() =>
+        SuperJSON.deserialize({
+          json,
+          meta: {
+            values: [annotation],
+          },
+        })
+      ).toThrow();
+
+      expect(() =>
+        SuperJSON.parse(
+          JSON.stringify({
+            json: { a: json },
+            meta: {
+              values: { a: [annotation] },
+            },
+          })
+        )
+      ).toThrow();
+    }
+  }
+
+  const restored = SuperJSON.deserialize<Uint8Array>({
+    json: [1, 2, 3],
+    meta: {
+      values: [['typed-array', 'Uint8Array']],
+    },
+  });
+  expect(restored).toBeInstanceOf(Uint8Array);
+  expect([...restored]).toEqual([1, 2, 3]);
 });
 
 test('#310 fixes backwards compat', () => {
@@ -1454,4 +1607,71 @@ test('#310 fixes backwards compat', () => {
       b: new Set([1, 2]),
     },
   });
+});
+
+test('deserialize is linear in path depth times child count', () => {
+  const depth = 50_000;
+  const childCount = 10_000;
+  const children: Record<string, [string]> = {};
+  for (let i = 0; i < childCount; i++) {
+    children[i] = ['Date'];
+  }
+
+  const start = performance.now();
+  SuperJSON.deserialize({
+    json: 0,
+    meta: {
+      values: { [Array(depth).fill('a').join('.')]: ['Date', children] },
+      v: 1,
+    },
+  } as any);
+
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
+test('value annotations on missing paths add no keys', () => {
+  const result = SuperJSON.deserialize({
+    json: { c: 5 },
+    meta: { values: { zz: { x: ['Date'] } }, v: 1 },
+  } as any);
+
+  expect(Object.keys(result as any)).toEqual(['c']);
+});
+
+test('value annotations can address a Map that is already converted', () => {
+  const [map] = SuperJSON.deserialize<[Map<Date, unknown>]>({
+    json: [[[5, { b: [1, 2] }]]] as any,
+    meta: {
+      values: { '0': ['map'], '0.0': { '0': ['Date'], '1.b': ['set'] } },
+      v: 1,
+    },
+  });
+
+  expect([...map]).toEqual([[new Date(5), { b: new Set([1, 2]) }]]);
+});
+
+test('prototype pollution - nested value annotations', () => {
+  expect(() =>
+    SuperJSON.deserialize(
+      JSON.parse(
+        '{"json":{"a":{}},"meta":{"values":{"a.__proto__":{"polluted":["undefined"]}},"v":1}}'
+      )
+    )
+  ).toThrowError('__proto__ is not allowed as a property');
+  expect(({} as any).polluted).toBeUndefined();
+});
+
+test('unwalkable paths without a value annotation are ignored', () => {
+  const deserialize = (values: unknown) =>
+    SuperJSON.deserialize({
+      json: { s: [1, 2] },
+      meta: { values, v: 1 },
+    } as any);
+  const expected = { s: new Set([1, 2]) };
+
+  expect(deserialize({ s: ['set'], constructor: {} })).toEqual(expected);
+  expect(deserialize({ s: ['set'], 's.7': { a: {} } })).toEqual(expected);
+  expect(() =>
+    deserialize({ s: ['set'], 's.7': { a: ['Date'] } })
+  ).toThrowError('index out of bounds');
 });

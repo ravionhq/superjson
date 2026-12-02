@@ -13,6 +13,19 @@ const getNthKey = (value: Map<any, any> | Set<any>, n: number): any => {
 };
 
 function validatePath(path: (string | number)[]) {
+  let suspicious = false;
+  for (let i = 0; i < path.length; i++) {
+    const key = path[i];
+    if (key === '__proto__' || key === 'prototype' || key === 'constructor') {
+      suspicious = true;
+      break;
+    }
+  }
+
+  if (!suspicious) {
+    return;
+  }
+
   if (includes(path, '__proto__')) {
     throw new Error('__proto__ is not allowed as a property');
   }
@@ -52,20 +65,12 @@ export const getDeep = (object: object, path: (string | number)[]): object => {
   return object;
 };
 
-export const setDeep = (
-  object: any,
-  path: (string | number)[],
-  mapper: (v: any) => any
-): any => {
-  validatePath(path);
+type Path = (string | number)[];
 
-  if (path.length === 0) {
-    return mapper(object);
-  }
-
-  let parent = object;
-
-  for (let i = 0; i < path.length - 1; i++) {
+// Leaves the segments a write needs: the last key, or a Map's row and selector.
+const walk = (parent: any, path: Path): [any, number] => {
+  let i = 0;
+  for (; i < path.length - 1; i++) {
     const key = path[i];
 
     if (isArray(parent)) {
@@ -97,6 +102,29 @@ export const setDeep = (
     }
   }
 
+  return [parent, i];
+};
+
+export const walkDeep = (object: any, path: Path): [any, Path] => {
+  validatePath(path);
+
+  const [parent, rest] = walk(object, path);
+  return [parent, path.slice(rest)];
+};
+
+export const setDeep = (
+  object: any,
+  path: Path,
+  mapper: (v: any) => any
+): any => {
+  validatePath(path);
+
+  if (path.length === 0) {
+    return mapper(object);
+  }
+
+  const [parent] = walk(object, path);
+
   const lastKey = path[path.length - 1];
 
   if (isArray(parent)) {
@@ -106,11 +134,14 @@ export const setDeep = (
   }
 
   if (isSet(parent)) {
-    const oldValue = getNthKey(parent, +lastKey);
+    const index = +lastKey;
+    const oldValue = getNthKey(parent, index);
     const newValue = mapper(oldValue);
     if (oldValue !== newValue) {
-      parent.delete(oldValue);
-      parent.add(newValue);
+      const values = [...parent];
+      values[index] = newValue;
+      parent.clear();
+      values.forEach(value => parent.add(value));
     }
   }
 
@@ -122,10 +153,12 @@ export const setDeep = (
     switch (type) {
       case 'key': {
         const newKey = mapper(keyToRow);
-        parent.set(newKey, parent.get(keyToRow));
-
         if (newKey !== keyToRow) {
-          parent.delete(keyToRow);
+          const entries = [...parent];
+          parent.clear();
+          entries.forEach(([k, v]) =>
+            parent.set(k === keyToRow ? newKey : k, v)
+          );
         }
         break;
       }

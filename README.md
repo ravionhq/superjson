@@ -246,23 +246,24 @@ Returns **`your original value`**.
 
 Superjson supports many extra types which JSON does not. You can serialize all these:
 
-| type        | supported by standard JSON? | supported by Superjson? |
-| ----------- | --------------------------- | ----------------------- |
-| `string`    | ✅                          | ✅                      |
-| `number`    | ✅                          | ✅                      |
-| `boolean`   | ✅                          | ✅                      |
-| `null`      | ✅                          | ✅                      |
-| `Array`     | ✅                          | ✅                      |
-| `Object`    | ✅                          | ✅                      |
-| `undefined` | ❌                          | ✅                      |
-| `bigint`    | ❌                          | ✅                      |
-| `Date`      | ❌                          | ✅                      |
-| `RegExp`    | ❌                          | ✅                      |
-| `Set`       | ❌                          | ✅                      |
-| `Map`       | ❌                          | ✅                      |
-| `Error`     | ❌                          | ✅                      |
-| `URL`       | ❌                          | ✅                      |
-| `ArrayBuffer` | ❌                        | ✅                      |
+| type           | supported by standard JSON? | supported by Superjson? |
+| -------------- | --------------------------- | ----------------------- |
+| `string`       | ✅                          | ✅                      |
+| `number`       | ✅                          | ✅                      |
+| `boolean`      | ✅                          | ✅                      |
+| `null`         | ✅                          | ✅                      |
+| `Array`        | ✅                          | ✅                      |
+| `Object`       | ✅                          | ✅                      |
+| `undefined`    | ❌                          | ✅                      |
+| `bigint`       | ❌                          | ✅                      |
+| `Date`         | ❌                          | ✅                      |
+| `RegExp`       | ❌                          | ✅                      |
+| `Set`          | ❌                          | ✅                      |
+| `Map`          | ❌                          | ✅                      |
+| `Error`        | ❌                          | ✅                      |
+| `URL`          | ❌                          | ✅                      |
+| `typed arrays` | ❌                          | ✅                      |
+| `ArrayBuffer`  | ❌                          | ✅                      |
 
 ## Recipes
 
