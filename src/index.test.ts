@@ -725,6 +725,47 @@ describe('stringify & parse', () => {
       },
     },
 
+    ...(typeof Float16Array !== 'undefined'
+      ? {
+          'works with Float16Array': {
+            input: {
+              a: new Float16Array([
+                1.5,
+                -2.25,
+                0,
+                -0,
+                NaN,
+                Infinity,
+                -Infinity,
+              ]),
+              b: new Float16Array([]),
+            },
+            output: {
+              a: [1.5, -2.25, 0, '-0', 'NaN', 'Infinity', '-Infinity'],
+              b: [],
+            },
+            outputAnnotations: {
+              values: {
+                a: [['typed-array', 'Float16Array']],
+                b: [['typed-array', 'Float16Array']],
+              },
+            },
+            customExpectations: (value: any) => {
+              expect(value.a).toBeInstanceOf(Float16Array);
+              expect(value.a[0]).toBe(1.5);
+              expect(value.a[1]).toBe(-2.25);
+              expect(Object.is(value.a[2], 0)).toBe(true);
+              expect(Object.is(value.a[3], -0)).toBe(true);
+              expect(Number.isNaN(value.a[4])).toBe(true);
+              expect(value.a[5]).toBe(Infinity);
+              expect(value.a[6]).toBe(-Infinity);
+              expect(value.b).toBeInstanceOf(Float16Array);
+              expect(value.b.length).toBe(0);
+            },
+          },
+        }
+      : {}),
+
     'works for undefined, issue #48': {
       input: undefined,
       output: null,
@@ -1492,6 +1533,7 @@ test('rejects typed-array values that are not arrays', () => {
     'Uint16Array',
     'Int32Array',
     'Uint32Array',
+    'Float16Array',
     'Float32Array',
     'Float64Array',
     'BigInt64Array',
@@ -1508,6 +1550,10 @@ test('rejects typed-array values that are not arrays', () => {
   ];
 
   for (const constructor of constructors) {
+    const expectedError =
+      constructor === 'Float16Array' && typeof Float16Array === 'undefined'
+        ? 'Trying to deserialize unknown typed array'
+        : TypeError;
     for (const json of arrayLikes) {
       expect(() =>
         SuperJSON.deserialize({
@@ -1516,7 +1562,7 @@ test('rejects typed-array values that are not arrays', () => {
             values: [['typed-array', constructor]],
           },
         })
-      ).toThrow();
+      ).toThrow(expectedError);
 
       expect(() =>
         SuperJSON.parse(
@@ -1527,7 +1573,7 @@ test('rejects typed-array values that are not arrays', () => {
             },
           })
         )
-      ).toThrow();
+      ).toThrow(expectedError);
     }
   }
 
@@ -1540,6 +1586,21 @@ test('rejects typed-array values that are not arrays', () => {
   expect(restored).toBeInstanceOf(Uint8Array);
   expect([...restored]).toEqual([1, 2, 3]);
 });
+
+if (typeof Float16Array !== 'undefined') {
+  test('works with top-level Float16Array via stringify and parse', () => {
+    const input = new Float16Array([1.5, -0, NaN, Infinity, -Infinity]);
+    const parsed = SuperJSON.parse<Float16Array>(SuperJSON.stringify(input));
+
+    expect(parsed).toBeInstanceOf(Float16Array);
+    expect(parsed.length).toBe(5);
+    expect(parsed[0]).toBe(1.5);
+    expect(Object.is(parsed[1], -0)).toBe(true);
+    expect(Number.isNaN(parsed[2])).toBe(true);
+    expect(parsed[3]).toBe(Infinity);
+    expect(parsed[4]).toBe(-Infinity);
+  });
+}
 
 test('#310 fixes backwards compat', () => {
   expect(
