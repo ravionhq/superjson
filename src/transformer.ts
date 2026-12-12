@@ -224,6 +224,9 @@ const constructorToName = [
   obj[ctor.name] = ctor;
   return obj;
 }, {});
+if (typeof Float16Array !== 'undefined') {
+  constructorToName[Float16Array.name] = Float16Array;
+}
 
 // BigInt-backed typed arrays hold `bigint` elements, which JSON.stringify
 // cannot represent. They're serialized/deserialized as strings instead.
