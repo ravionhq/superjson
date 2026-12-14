@@ -131,6 +131,8 @@ export const setDeep = (
     parent[+lastKey] = mapper(parent[+lastKey]);
   } else if (isPlainObject(parent)) {
     parent[lastKey] = mapper(parent[lastKey]);
+  } else if (parent instanceof Error) {
+    (parent as any)[lastKey] = mapper((parent as any)[lastKey]);
   }
 
   if (isSet(parent)) {
