@@ -78,6 +78,8 @@ const walk = (parent: any, path: Path): [any, number] => {
       parent = parent[index];
     } else if (isPlainObject(parent)) {
       parent = parent[key];
+    } else if (parent instanceof Error) {
+      parent = (parent as any)[key];
     } else if (isSet(parent)) {
       const row = +key;
       parent = getNthKey(parent, row);

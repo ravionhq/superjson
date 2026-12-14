@@ -1120,6 +1120,25 @@ describe('Error without a cause', () => {
       expect(retry.cause).toBe(save.cause);
     }
   );
+
+  it.each([false, true])(
+    'restores a cause shared inside a cause chain (dedupe=%s)',
+    dedupe => {
+      const sj = new SuperJSON({ dedupe });
+      const shared = new Error('Timeout');
+      const errors = [
+        new Error('Save failed', { cause: shared }),
+        new Error('Retry failed', {
+          cause: new Error('Wrapper', { cause: shared }),
+        }),
+      ];
+
+      const [save, retry] = sj.parse<any[]>(sj.stringify(errors));
+
+      expect(retry.cause.message).toBe('Wrapper');
+      expect(retry.cause.cause).toBe(save.cause);
+    }
+  );
 });
 
 test('regression #83: negative zero', () => {
