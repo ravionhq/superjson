@@ -69,12 +69,12 @@ import superjson from 'superjson';
 
 const jsonString = superjson.stringify({ date: new Date(0) });
 
-// jsonString === '{"json":{"date":"1970-01-01T00:00:00.000Z"},"meta":{"values":{date:"Date"}}}'
+// jsonString === '{"json":{"date":"1970-01-01T00:00:00.000Z"},"meta":{"values":{"date":["Date"]},"v":1}}'
 ```
 
 And parse your JSON like so:
 
-```js
+```ts
 const object = superjson.parse<
 { date: Date }
 >(jsonString);
@@ -111,7 +111,8 @@ meta = {
   values: {
     timestamp: ['Date'],
     test: ['regexp'],
-  }
+  },
+  v: 1,
 };
 */
 ```
