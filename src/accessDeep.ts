@@ -78,6 +78,8 @@ const walk = (parent: any, path: Path): [any, number] => {
       parent = parent[index];
     } else if (isPlainObject(parent)) {
       parent = parent[key];
+    } else if (parent instanceof Error) {
+      parent = (parent as any)[key];
     } else if (isSet(parent)) {
       const row = +key;
       parent = getNthKey(parent, row);
@@ -131,6 +133,8 @@ export const setDeep = (
     parent[+lastKey] = mapper(parent[+lastKey]);
   } else if (isPlainObject(parent)) {
     parent[lastKey] = mapper(parent[lastKey]);
+  } else if (parent instanceof Error) {
+    (parent as any)[lastKey] = mapper((parent as any)[lastKey]);
   }
 
   if (isSet(parent)) {

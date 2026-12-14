@@ -1103,6 +1103,42 @@ describe('Error without a cause', () => {
     expect(Object.hasOwn(roundTripped, 'cause')).toBe(true);
     expect(roundTripped.cause).toBe('inner reason');
   });
+
+  it.each([false, true])(
+    'restores a cause shared by two errors (dedupe=%s) (#393)',
+    dedupe => {
+      const sj = new SuperJSON({ dedupe });
+      const cause = new Error('Timeout');
+      const errors = [
+        new Error('Save failed', { cause }),
+        new Error('Retry failed', { cause }),
+      ];
+
+      const [save, retry] = sj.parse<Error[]>(sj.stringify(errors));
+
+      expect(save.cause).toBeInstanceOf(Error);
+      expect(retry.cause).toBe(save.cause);
+    }
+  );
+
+  it.each([false, true])(
+    'restores a cause shared inside a cause chain (dedupe=%s)',
+    dedupe => {
+      const sj = new SuperJSON({ dedupe });
+      const shared = new Error('Timeout');
+      const errors = [
+        new Error('Save failed', { cause: shared }),
+        new Error('Retry failed', {
+          cause: new Error('Wrapper', { cause: shared }),
+        }),
+      ];
+
+      const [save, retry] = sj.parse<any[]>(sj.stringify(errors));
+
+      expect(retry.cause.message).toBe('Wrapper');
+      expect(retry.cause.cause).toBe(save.cause);
+    }
+  );
 });
 
 test('regression #83: negative zero', () => {
