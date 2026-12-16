@@ -1434,6 +1434,28 @@ test('dedupe=true', () => {
   expect(instance.deserialize(output)).toEqual(input);
 });
 
+test('restores root back-reference inside a shared object regardless of key order', () => {
+  const user: any = { name: 'ann' };
+  const post = { author: user };
+  user.posts = [post];
+  user.featured = post;
+
+  const back = SuperJSON.parse<any>(SuperJSON.stringify(user));
+  expect(back.featured).toBe(back.posts[0]);
+  expect(back.posts[0].author).toBe(back);
+  expect(back.featured.author).toBe(back);
+
+  const user2: any = { name: 'ann' };
+  const post2 = { author: user2 };
+  user2.featured = post2;
+  user2.posts = [post2];
+
+  const back2 = SuperJSON.parse<any>(SuperJSON.stringify(user2));
+  expect(back2.featured).toBe(back2.posts[0]);
+  expect(back2.posts[0].author).toBe(back2);
+  expect(back2.featured.author).toBe(back2);
+});
+
 test('dedupe=true on a large complicated schema', () => {
   const content = fs.readFileSync(__dirname + '/non-deduped-cal.json', 'utf-8');
   const parsed = JSON.parse(content);

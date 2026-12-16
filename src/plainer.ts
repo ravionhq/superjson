@@ -101,6 +101,10 @@ export function applyReferentialEqualityAnnotations(
 
   if (isArray(annotations)) {
     const [root, other] = annotations;
+    if (other) {
+      forEach(other, apply);
+    }
+
     root.forEach(identicalPath => {
       plain = setDeep(
         plain,
@@ -108,10 +112,6 @@ export function applyReferentialEqualityAnnotations(
         () => plain
       );
     });
-
-    if (other) {
-      forEach(other, apply);
-    }
   } else {
     forEach(annotations, apply);
   }
