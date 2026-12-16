@@ -1,4 +1,4 @@
-import { isMap, isArray, isPlainObject, isSet } from './is.js';
+import { isMap, isArray, isPlainObject, isSet, isError } from './is.js';
 import { includes } from './util.js';
 
 const getNthKey = (value: Map<any, any> | Set<any>, n: number): any => {
@@ -76,8 +76,8 @@ const walk = (parent: any, path: Path): [any, number] => {
     if (isArray(parent)) {
       const index = +key;
       parent = parent[index];
-    } else if (isPlainObject(parent)) {
-      parent = parent[key];
+    } else if (isPlainObject(parent) || isError(parent)) {
+      parent = (parent as any)[key];
     } else if (isSet(parent)) {
       const row = +key;
       parent = getNthKey(parent, row);
@@ -129,8 +129,8 @@ export const setDeep = (
 
   if (isArray(parent)) {
     parent[+lastKey] = mapper(parent[+lastKey]);
-  } else if (isPlainObject(parent)) {
-    parent[lastKey] = mapper(parent[lastKey]);
+  } else if (isPlainObject(parent) || isError(parent)) {
+    (parent as any)[lastKey] = mapper((parent as any)[lastKey]);
   }
 
   if (isSet(parent)) {
