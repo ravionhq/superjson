@@ -1434,6 +1434,21 @@ test('dedupe=true', () => {
   expect(instance.deserialize(output)).toEqual(input);
 });
 
+test('dedupe=true preserves shared Error.cause references', () => {
+  const instance = new SuperJSON({ dedupe: true });
+  const cause = new Error('Timeout');
+  const errors = [
+    new Error('Save failed', { cause }),
+    new Error('Retry failed', { cause }),
+  ];
+
+  const [save, retry] = instance.parse<Error[]>(instance.stringify(errors));
+
+  expect(save.cause).toBeInstanceOf(Error);
+  expect((save.cause as Error).message).toBe('Timeout');
+  expect(retry.cause).toBe(save.cause);
+});
+
 test('dedupe=true on a large complicated schema', () => {
   const content = fs.readFileSync(__dirname + '/non-deduped-cal.json', 'utf-8');
   const parsed = JSON.parse(content);
