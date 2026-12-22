@@ -1312,6 +1312,48 @@ test('applies a custom transformer that is registered during serialize', () => {
   expect(res.meta?.values).toEqual({ b: [['custom', 'x-string']] });
 });
 
+test('custom transformers can turn objects and errors into primitives', () => {
+  class HttpError extends Error {
+    constructor(readonly status: number) {
+      super(`HTTP ${status}`);
+      Object.setPrototypeOf(this, HttpError.prototype);
+    }
+  }
+  class Tags extends Array<string> {}
+
+  const s = new SuperJSON();
+  s.registerCustom<HttpError, number>(
+    {
+      isApplicable: (v): v is HttpError => v instanceof HttpError,
+      serialize: v => v.status,
+      deserialize: v => new HttpError(v),
+    },
+    'HttpError'
+  );
+  s.registerCustom<Tags, string | null>(
+    {
+      isApplicable: (v): v is Tags => v instanceof Tags,
+      serialize: v => (v.length > 0 ? v.join(',') : null),
+      deserialize: v => (v === null ? new Tags() : Tags.from(v.split(','))),
+    },
+    'Tags'
+  );
+
+  const value = {
+    error: new HttpError(404),
+    tags: Tags.from(['a', 'b']),
+    noTags: new Tags(),
+  };
+  const res = s.serialize(value as any);
+  expect(res.json).toEqual({ error: 404, tags: 'a,b', noTags: null });
+
+  const output = s.deserialize<typeof value>(res);
+  expect(output.error).toBeInstanceOf(HttpError);
+  expect(output.error.status).toBe(404);
+  expect(output.tags).toEqual(value.tags);
+  expect(output.noTags).toEqual(value.noTags);
+});
+
 test('superjson instances are independent of one another', () => {
   class Car {}
   const s1 = new SuperJSON();

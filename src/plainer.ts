@@ -365,7 +365,10 @@ function walk(
   const transformationResult = plainContainer
     ? transformRegisteredValue(object, ctx.superJson)
     : transformValue(object, ctx.superJson);
-  const transformed = transformationResult?.value ?? object;
+  const transformed = transformationResult ? transformationResult.value : object;
+  if (transformationResult && isPrimitive(transformed)) {
+    return finish(ctx, seen, transformed, [transformationResult.type]);
+  }
 
   const transformedValue: any = isArray(transformed) ? [] : {};
   let inner: PendingAnnotations | undefined;
