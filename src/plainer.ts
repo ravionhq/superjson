@@ -144,6 +144,22 @@ export function generateReferentialEqualityAnnotations(
   const result: Record<string, string[]> = {};
   let rootEqualityPaths: string[] | undefined = undefined;
 
+  // Containers with a shared value inside their first copy.
+  const holdsReferences = new Set<string>();
+  if (!dedupe) {
+    identitites.forEach(paths => {
+      if (paths.length <= 1) {
+        return;
+      }
+
+      paths.forEach(path => {
+        for (let i = 1; i < path.length; i++) {
+          holdsReferences.add(stringifyPath(path.slice(0, i)));
+        }
+      });
+    });
+  }
+
   identitites.forEach(paths => {
     if (paths.length <= 1) {
       return;
@@ -152,7 +168,8 @@ export function generateReferentialEqualityAnnotations(
     // if we're not deduping, all of these objects continue existing.
     // putting the shortest path first makes it easier to parse for humans
     // if we're deduping though, only the first entry will still exist, so we can't do this optimisation.
-    if (!dedupe) {
+    // Nor can we if the first copy holds shared values: the other copies don't keep those references.
+    if (!dedupe && !holdsReferences.has(stringifyPath(paths[0]))) {
       paths = paths
         .map(path => path.map(String))
         .sort((a, b) => a.length - b.length);
