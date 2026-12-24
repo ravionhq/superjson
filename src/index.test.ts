@@ -1434,6 +1434,32 @@ test('dedupe=true', () => {
   expect(instance.deserialize(output)).toEqual(input);
 });
 
+test.each([false, true])(
+  'keeps references inside a shared container that also appears higher up (dedupe: %s)',
+  dedupe => {
+    const instance = new SuperJSON({ dedupe });
+    const item = { n: 1 };
+    const set = new Set([item]);
+    const array = [item];
+    const regex = /a/;
+    const object = { regex };
+    const inner = new Set<any>([[object], object, regex]);
+
+    const result = instance.parse<any>(
+      instance.stringify([item, { set, array }, set, array, inner])
+    );
+    const [first, second, third] = result[4];
+
+    expect(first[0]).toBe(second);
+    expect(second.regex).toBe(third);
+
+    expect(result[1].set).toBe(result[2]);
+    expect(result[1].array).toBe(result[3]);
+    expect([...result[2]][0]).toBe(result[0]);
+    expect(result[3][0]).toBe(result[0]);
+  }
+);
+
 test('dedupe=true on a large complicated schema', () => {
   const content = fs.readFileSync(__dirname + '/non-deduped-cal.json', 'utf-8');
   const parsed = JSON.parse(content);
