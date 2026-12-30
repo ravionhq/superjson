@@ -223,11 +223,14 @@ const constructorToName = [
 ].reduce<Record<string, TypedArrayConstructor>>((obj, ctor) => {
   obj[ctor.name] = ctor;
   return obj;
-}, {});
+}, Object.create(null));
 
 // BigInt-backed typed arrays hold `bigint` elements, which JSON.stringify
 // cannot represent. They're serialized/deserialized as strings instead.
-const bigIntConstructorToName: Record<string, BigIntTypedArrayConstructor> = {};
+const bigIntConstructorToName: Record<
+  string,
+  BigIntTypedArrayConstructor
+> = Object.create(null);
 if (typeof BigInt64Array !== 'undefined') {
   bigIntConstructorToName[BigInt64Array.name] = BigInt64Array;
 }
@@ -463,7 +466,10 @@ export const transformValue = (
   }
 };
 
-const simpleRulesByAnnotation: Record<string, typeof simpleRules[0]> = {};
+const simpleRulesByAnnotation: Record<
+  string,
+  typeof simpleRules[0]
+> = Object.create(null);
 simpleRules.forEach(rule => {
   simpleRulesByAnnotation[rule.annotation] = rule;
 });

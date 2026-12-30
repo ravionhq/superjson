@@ -1541,6 +1541,52 @@ test('rejects typed-array values that are not arrays', () => {
   expect([...restored]).toEqual([1, 2, 3]);
 });
 
+test('rejects Object.prototype keys in typed-array and simple annotations', () => {
+  const protoKeys = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__'];
+
+  for (const key of protoKeys) {
+    expect(() =>
+      SuperJSON.deserialize({
+        json: [1, 2],
+        meta: {
+          values: [['typed-array', key] as any],
+        },
+      })
+    ).toThrow('Trying to deserialize unknown typed array');
+
+    expect(() =>
+      SuperJSON.parse(
+        JSON.stringify({
+          json: { a: [1, 2] },
+          meta: {
+            values: { a: [['typed-array', key]] },
+          },
+        })
+      )
+    ).toThrow('Trying to deserialize unknown typed array');
+
+    expect(() =>
+      SuperJSON.deserialize({
+        json: 'x',
+        meta: {
+          values: [key as any],
+        },
+      })
+    ).toThrow(`Unknown transformation: ${key}`);
+
+    expect(() =>
+      SuperJSON.parse(
+        JSON.stringify({
+          json: { a: 'x' },
+          meta: {
+            values: { a: [key] },
+          },
+        })
+      )
+    ).toThrow(`Unknown transformation: ${key}`);
+  }
+});
+
 test('#310 fixes backwards compat', () => {
   expect(
     SuperJSON.deserialize({
